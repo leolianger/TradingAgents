@@ -1,5 +1,5 @@
 # Single image: root Dockerfile → Docker Hub ${{ secrets.DOCKERHUB_USERNAME }}/tradingagents
-# For Olares, terminus-apps/tradingagents values.yaml points at this repo+tag.
+# For Olares, terminus-apps/tradingagents templates/tradingagents.yaml points at this repo+tag.
 #
 # Multi-arch build: linux/amd64 + linux/arm64 via Buildx/QEMU.
 #
@@ -22,13 +22,15 @@ jobs:
     permissions:
       contents: read
     env:
-      IMAGE_TAG: "0.2.5"
       # GitHub Actions: opt into Node 24 for JS actions (see deprecation notice for Node 20).
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+
+      - name: Read image version from package.json
+        run: echo "IMAGE_TAG=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
 
       - name: Set up QEMU (for arm64 emulation)
         uses: docker/setup-qemu-action@v3

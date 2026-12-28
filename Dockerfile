@@ -1,37 +1,27 @@
-FROM python:3.12-slim AS builder
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
-
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-
+FROM node:22-bookworm-slim AS builder
 WORKDIR /build
-COPY . .
-RUN pip install --no-cache-dir .
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY tsconfig*.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM python:3.12-slim
+FROM node:22-bookworm-slim
+# The existing Olares chart runs /opt/venv/bin/python -u serve.py for its info page.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /opt/venv/bin && ln -s /usr/bin/python3 /opt/venv/bin/python \
+ && usermod -l appuser -d /home/appuser -m node && groupmod -n appuser node \
+ && install -d -o appuser -g appuser /home/appuser/app /app/data
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
-COPY --from=builder /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-
-COPY scripts/entrypoint-web.sh /usr/local/bin/entrypoint-web.sh
-RUN chmod 755 /usr/local/bin/entrypoint-web.sh
-
-RUN useradd --create-home appuser \
- && install -d -m 0755 -o appuser -g appuser /home/appuser/.tradingagents
-
-USER appuser
+ENV NODE_ENV=production TRADINGAGENTS_HOME=/app/data/tradingagents TRADINGAGENTS_NO_UPDATE_CHECK=1
 WORKDIR /home/appuser/app
-
-COPY --from=builder --chown=appuser:appuser /build .
-
-# Do not customize .bashrc: web terminal + `source .env` can exit the session if .env is not valid shell
-# syntax; `beclab/terminal` works like context7 (no --shell flag). Use `python -m cli.main` manually;
-# `load_dotenv()` still reads /home/appuser/app/.env for the CLI process.
-
-ENTRYPOINT ["/usr/local/bin/entrypoint-web.sh"]
+COPY --from=builder /build/node_modules ./node_modules
+COPY --from=builder /build/dist ./dist
+COPY package.json serve.py ./
+COPY web_ui ./web_ui
+COPY --chmod=755 scripts/olares.mjs ./olares.mjs
+RUN ln -s /home/appuser/app/olares.mjs /usr/local/bin/tradingagents
+USER appuser
+RUN tradingagents --version
 CMD ["tradingagents"]
