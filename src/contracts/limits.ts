@@ -47,6 +47,8 @@ export const MODEL = {
   finalSteps: 5,
   /** The context window assumed when the server does not report one. */
   fallbackContextWindow: 32_768,
+  /** Router may omit the backend window. Allow room for the research tools and a reply. */
+  routerFallbackContextWindow: 131_072,
   /** A request the model sends nothing on for this long has stalled (any stream activity counts). */
   stallMs: 600_000,
 } as const;

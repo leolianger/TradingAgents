@@ -131,3 +131,90 @@ test("adding a Tauric key keeps the selected Muse server across restarts", async
   assert.equal(settings.tauricKey, fresh);
   assert.equal(settings.keyFrom.tauric, "stored");
 });
+
+const router = {
+  provider: "openai-compatible",
+  baseURL: "https://router.example.olares.cn/v1",
+  model: "default-chat",
+};
+
+function models(...data) {
+  return { fetch: async () => Response.json({ data }) };
+}
+
+test("compatible endpoints use the selected model's serving window", async () => {
+  const route = { ...router, ...muse };
+  for (const [metadata, expected] of [
+    [{ max_model_len: 8192, context_length: 65536 }, 8192],
+    [{ context_length: 262144 }, 262144],
+    [{ meta: { n_ctx: 73728 } }, 73728],
+    [{ max_model_len: -1, context_length: "unknown", meta: { n_ctx: 16384 } }, 16384],
+    [{ context_size: 131072 }, 131072],
+  ]) {
+    const result = await resolveContextWindow(
+      route,
+      models({ id: "other", max_model_len: 4096 }, { id: route.model, ...metadata }),
+    );
+    assert.deepEqual(result, { window: expected });
+  }
+});
+
+test("Router estimates the missing window without borrowing another model's limit", async () => {
+  const local = "Olares/jesdga/Muse-Glimmer-1.5-Basalt:NVFP4";
+  for (const route of [
+    router,
+    { ...router, baseURL: "https://router.example.olares.com/v1/", model: local },
+  ]) {
+    const result = await resolveContextWindow(
+      route,
+      models({ id: "other", context_size: 256000 }, { id: local }),
+    );
+    assert.equal(result.window, 131072);
+    assert.match(result.notice, /131,072/);
+    const reported = await resolveContextWindow(route, models({ id: route.model, context_length: 16384 }));
+    assert.deepEqual(reported, { window: 16384 });
+  }
+});
+
+test("other servers, invalid metadata and unrelated routes keep the standard fallback", async () => {
+  for (const route of [
+    { ...router, baseURL: "https://router.example.olares.cn.example.com/v1" },
+    { ...router, baseURL: "http://localhost:11434/v1" },
+    { ...router, model: "cloud/test" },
+    { ...router, ...muse },
+  ]) {
+    const result = await resolveContextWindow(
+      route,
+      models({ id: route.model, context_length: -1, meta: { n_ctx: 1.5 }, context_size: "32768" }),
+    );
+    assert.equal(result.window, 32768);
+  }
+});
+
+test("existing window overrides survive and skip the server probe", async () => {
+  let calls = 0;
+  const result = await resolveContextWindow(
+    { ...router, contextWindow: 49152 },
+    {
+      fetch: async () => {
+        calls++;
+        return Response.json({ data: [] });
+      },
+    },
+  );
+  assert.equal(calls, 0);
+  assert.deepEqual(result, { window: 49152 });
+});
+
+test("Router model selection survives a restart without persisting the estimate", async (t) => {
+  const { paths, start } = await fixture(t);
+  await saveServer({ baseURL: router.baseURL, model: router.model }, undefined, paths);
+  const first = (await start()).settings.model;
+  assert.equal((await resolveContextWindow(first, models())).window, 131072);
+  const next = (await start()).settings.model;
+  assert.equal(next.contextWindow, undefined);
+  assert.equal(
+    (await resolveContextWindow(next, models({ id: router.model, context_size: 8192 }))).window,
+    8192,
+  );
+});

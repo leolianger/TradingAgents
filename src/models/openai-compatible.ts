@@ -57,10 +57,22 @@ export function openAICompatibleClient(config: OpenAICompatibleConfig): ModelCli
   );
 }
 
-/**
- * The context window the server reports for `model` (vLLM lists it as `max_model_len`), or undefined
- * when it reports none or cannot be asked within a few seconds.
- */
+/** Only apply the Router fallback to its chat alias and qualified local model IDs. */
+export function isOlaresChatRoute(baseURL: string, model: string): boolean {
+  if (model !== "default-chat" && !model.startsWith("Olares/")) return false;
+  const url = URL.parse(baseURL);
+  return !!url && /^router\.[^.]+\.olares\.(cn|com)$/.test(url.hostname) && /^\/v1\/?$/.test(url.pathname);
+}
+
+type ServerModel = {
+  id?: unknown;
+  max_model_len?: unknown;
+  context_length?: unknown;
+  meta?: { n_ctx?: unknown };
+  context_size?: unknown;
+};
+
+/** Read only the selected model's serving limits, never another model's or a training window. */
 export async function serverContextWindow(
   config: Pick<OpenAICompatibleConfig, "baseURL" | "model" | "apiKey" | "fetch">,
 ): Promise<number | undefined> {
@@ -70,10 +82,13 @@ export async function serverContextWindow(
       signal: AbortSignal.timeout(REQUEST_MS.modelProbe),
     });
     if (!response.ok) return undefined;
-    const body = (await response.json()) as { data?: { id?: unknown; max_model_len?: unknown }[] };
-    const entry = body.data?.find((item) => item.id === config.model);
-    const window = entry?.max_model_len;
-    return typeof window === "number" && Number.isInteger(window) && window > 0 ? window : undefined;
+    const body = (await response.json()) as { data?: ServerModel[] };
+    const entry = body.data?.find((item) => item?.id === config.model);
+    if (!entry) return undefined;
+    // vLLM, Basalt and Router use different names for the same limit.
+    return [entry.max_model_len, entry.context_length, entry.meta?.n_ctx, entry.context_size].find(
+      (value): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0,
+    );
   } catch {
     return undefined;
   }

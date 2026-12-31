@@ -25,6 +25,18 @@ server URL including `/v1`, the exact model ID and a key if the server requires 
 address reachable from the app container. For example, an Ollama URL might be
 `http://ollama.example:11434/v1` with model `qwen3:8b`.
 
+### Context window
+
+Use `/status` to check the active window. A saved `contextWindow` takes priority. Otherwise,
+TradingAgents checks the selected model in `/v1/models` for `max_model_len`, `context_length`,
+`meta.n_ctx` or `context_size`.
+
+If the window is unknown, the Olares Router endpoints `router.<user>.olares.cn/v1` and
+`router.<user>.olares.com/v1` assume 131,072 tokens for `default-chat` and `Olares/` model IDs.
+This estimate is shown at startup and is never saved. It does not increase server capacity.
+If the backend supports fewer tokens, set the lower limit in the [model configuration](docs/models.md).
+Other OpenAI-compatible endpoints keep the 32,768-token fallback.
+
 ### Upgrading from an older chart
 
 Before upgrading, keep a secure copy of any keys, server addresses and model IDs configured

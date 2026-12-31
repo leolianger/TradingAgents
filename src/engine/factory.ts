@@ -30,6 +30,7 @@ import { tauricProvider } from "../data/tauric/provider.js";
 import { pageMax } from "../data/tauric/transport.js";
 import { yahooProvider } from "../data/yahoo/provider.js";
 import { ChatGPTAuth } from "../models/chatgpt-auth.js";
+import { isOlaresChatRoute } from "../models/openai-compatible.js";
 import { type ProviderDeps, providerOf } from "../models/providers.js";
 import { computeTools, dataTools } from "../tools/catalog.js";
 import type { EvidenceStore } from "../tools/evidence-store.js";
@@ -86,9 +87,13 @@ export async function resolveContextWindow(
   if (model.contextWindow) return { window: model.contextWindow, ...known };
   const reported = await provider.reportedWindow(deps);
   if (reported) return { window: reported, ...known };
-  const tokens = MODEL.fallbackContextWindow.toLocaleString("en-US");
+  const window =
+    model.provider === "openai-compatible" && isOlaresChatRoute(model.baseURL, model.model)
+      ? MODEL.routerFallbackContextWindow
+      : MODEL.fallbackContextWindow;
+  const tokens = window.toLocaleString("en-US");
   return {
-    window: MODEL.fallbackContextWindow,
+    window,
     notice: provider.windowFromPlan
       ? message("model.windowAssumedPlan", { tokens })
       : message("model.windowAssumed", { tokens, provider: model.provider }),
