@@ -20,6 +20,7 @@ COPY --from=builder /build/node_modules ./node_modules
 COPY --from=builder /build/dist ./dist
 COPY package.json serve.py ./
 COPY web_ui ./web_ui
+COPY scripts/olares-env.mjs ./
 COPY --chmod=755 scripts/olares.mjs ./olares.mjs
 RUN ln -s /home/appuser/app/olares.mjs /usr/local/bin/tradingagents
 USER appuser

@@ -4,8 +4,12 @@
 <h1>TradingAgents</h1>
 <p>Multi-Agents LLM Financial Trading Framework.</p>
 <p>On Olares, open the app from the launcher to use the <strong>web terminal</strong>. This page is only for health checks.</p>
-<p>This app is CLI-based. To run analysis manually, use:</p>
-<pre>tradingagents</pre>
-<p>Set API keys via environment or <code>.env</code> (TAURIC_API_KEY, OPENAI_API_KEY, etc.).</p>
+<p>Follow the setup prompts on first launch. If you are at a shell prompt, run <code>tradingagents</code>.</p>
+<ul>
+  <li>Use <code>/model</code> to select a model. For Ollama or Muse, choose <strong>OpenAI-compatible server</strong>.</li>
+  <li>Use <code>/login</code> to connect a provider or add a Tauric key for financial data.</li>
+  <li>Use <code>/status</code> to check the current model.</li>
+</ul>
+<p>After upgrading, re-enter any settings that were saved only in the installation form or a legacy <code>.env</code> file.</p>
 <p><a href="https://github.com/TauricResearch/TradingAgents">GitHub</a></p>
 </body></html>

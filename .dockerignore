@@ -7,6 +7,7 @@
 !scripts/
 scripts/*
 !scripts/olares.mjs
+!scripts/olares-env.mjs
 !serve.py
 !web_ui/
 !web_ui/**
