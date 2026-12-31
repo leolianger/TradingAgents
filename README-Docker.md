@@ -3,7 +3,7 @@
 Build from the checked-out source with Node.js 22 and the npm lockfile.
 
 ```sh
-version=$(node -p "require('./package.json').version")-olares.2
+version=$(node -p "require('./package.json').version")-olares.3
 docker build -t "goai007/tradingagents:$version" .
 docker run --rm "goai007/tradingagents:$version" tradingagents --version
 docker run --rm -it -v tradingagents_data:/app/data "goai007/tradingagents:$version"
@@ -30,12 +30,20 @@ address reachable from the app container. For example, an Ollama URL might be
 Before upgrading, keep a secure copy of any keys, server addresses and model IDs configured
 only in the Olares installation form or a legacy `.env` file. The new chart has no installation
 fields. The Olares launcher neither creates nor reads `.env` and ignores model and provider
-credentials inherited from the environment. Existing files, reports and in-app settings remain
-in place. No legacy secrets are copied automatically.
+credentials inherited from the environment, including keys set with `export` in the terminal.
+Existing files, reports and in-app settings remain in place. No legacy secrets are copied automatically.
 
 If needed, enter the settings again during first-run setup or use `/model` for the model and
 custom server details and `/login` for provider keys. For Tauric data with Muse, keep Muse
 selected and add Tauric via `/login`. Use `/status` to check the active model.
+
+The old file may contain plaintext keys. Once you verify the new configuration, you can delete
+`Data/tradingagents/.env` in Olares Files. The app never deletes it automatically.
+
+Before upgrading, back up any shared skills added to the old container's `~/.agents/skills`.
+Restore them there after upgrading. The Olares chart now mounts that directory from
+`/app/data/tradingagents/shared-skills`. The separate app-specific skills directory
+`/app/data/tradingagents/skills` retains its higher priority.
 
 If the terminal displays `Process exited` after the upgrade, click **Restart bash**.
 The upstream CLI outside the Olares launcher retains its normal environment-variable behavior.
